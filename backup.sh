@@ -1,49 +1,63 @@
 #!/usr/bin/env bash
- trap clean_up SIGINT
 
 throw_error(){
-	echo "dUsage: $0 <source> <destination> [--keep N] " >&2
+	echo "Usage: $0 <source> <destination> <number of last files to save> " >&2
 	exit 1
 }
 
-if [ "$#" -gt 3 ]; then	
+if [ "$#" -ne 3 ]; then	
 	throw_error
 fi
-if [ "$#" -lt 2 ]; then
-	throw_error
-fi
-re='^[0-9]+$'
+re='^[1-9][0-9]*$'
 if ! [[ $3 =~ $re ]] ; then
 	throw_error
 fi
 	
 source_folder=$1
 destination_folder=$2
-number=$(( $3 + 1 ))
-today=$(date +"%Y-%m-%d_%H-%M")
-new_file="backup_"$today""
+today=$(date +"%Y-%m-%d_%H-%M-%S")
+new_file="backup_$today"
 clean_up(){
-	rm -r "$new_file.tar.gz"
-	printf "%s: Backup interrupted. File deleted.\n" "$today" >> backup.log 
+	rm  "$destination_folder"/"$new_file".tar.gz
+	printf "%s: Backup interrupted. File deleted.\n" "$today" >> "$destination_folder"/backup.log
+       exit	130	
 }
-if ls "$source_folder" > /dev/null; then
-	if tar -czf "$destination_folder"/"$new_file".tar.gz "$source_folder"; then
-		:
+trap clean_up SIGINT
+if [[ -d "$source_folder" ]]; then
+	if [[ -d "$destination_folder" ]]; then
+		if [[ -w "$destination_folder" ]]; then
+			if tar -czf "$destination_folder"/"$new_file".tar.gz "$source_folder"; then
+				:
+			else
+				rm "$destination_folder"/"$new_file".tar.gz
+				echo "Error in tar" >&2
+				exit 1
+			fi
+		else
+			echo "The directory is not writable" >&2
+			exit 1
+		fi
 	else
-		echo "The destination is not writabe"
+		echo "The destination does not exist" >&2
 		exit 1
 	fi
 else
-	echo "The source does not exist"
+	echo "The source does not exist" >&2
 	exit 1
 fi
 
-ls -1 backup_*.tar.gz | sort -r | tail -n +"$number" | while IFS= read -r file; do
-    rm -- "$file"
-    printf "Deleted: %s\n" "$file" >> backup.log
-done
+keep=$3
+files=( "$destination_folder"/backup_*.tar.gz )
+total=${#files[@]}
+
+if (( total > keep )); then
+	for file in "${files[@]:0:total-keep}"; do
+		rm -- "$file"
+		printf "Deleted: %s\n" "$file" >> "$destination_folder"/backup.log
+	done
+fi
 
 
-file_size=$(du -h "$new_file".tar.gz | awk '{ print $1 }')
-printf "New backup file: %s\n" "$new_file" >> backup.log
-printf "Size: %s\n" "$file_size" >> backup.log
+file_size=$(du -h "$destination_folder"/"$new_file".tar.gz | awk '{ print $1 }')
+printf "New backup file: %s\n" "$new_file" >> "$destination_folder"/backup.log
+printf "Size: %s\n" "$file_size" >> "$destination_folder"/backup.log
