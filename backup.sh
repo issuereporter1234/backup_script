@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+ trap clean_up SIGINT
 
 if [ "$#" -gt 3 ]; then	
 	echo "Usage: $0 <source> <destination> [--keep N] " >&2
@@ -11,10 +12,13 @@ fi
 	
 source_folder=$1
 destination_folder=$2
-number=$3
+number=$(( $3 + 1 ))
 today=$(date +"%Y-%m-%d_%H-%M")
 new_file="backup_"$today""
-
+clean_up(){
+	rm -r "$new_file.tar.gz"
+	printf "%s: backup interupted.\n" "$today" >> backup.log 
+}
 if ls "$source_folder" > /dev/null; then
 	if tar -czf "$destination_folder"/"$new_file".tar.gz "$source_folder"; then
 		:
@@ -27,7 +31,7 @@ else
 	exit 1
 fi
 
-ls -1 backup_*.tar.gz | sort -r | tail -n "$number" | while IFS= read -r file; do
+ls -1 backup_*.tar.gz | sort -r | tail -n +"$number" | while IFS= read -r file; do
     rm -- "$file"
     printf "Deleted: %s\n" "$file" >> backup.log
 done
@@ -35,5 +39,4 @@ done
 
 file_size=$(du -h "$new_file".tar.gz | awk '{ print $1 }')
 printf "New backup file: %s\n" "$new_file" >> backup.log
-printf "Made a new backup on %s\n" "$today" >> backup.log
 printf "Size: %s\n" "$file_size" >> backup.log
