@@ -12,9 +12,10 @@ re='^[1-9][0-9]*$'
 if ! [[ $3 =~ $re ]] ; then
 	throw_error
 fi
+
 	
-source_folder=$1
-destination_folder=$2
+source_folder="$1"
+destination_folder="$2"
 today=$(date +"%Y-%m-%d_%H-%M-%S")
 new_file="backup_$today"
 clean_up(){
@@ -22,27 +23,27 @@ clean_up(){
 	printf "%s: Backup interrupted. File deleted.\n" "$today" >> "$destination_folder"/backup.log
        exit	130	
 }
+
+
 trap clean_up SIGINT
-if [[ -d "$source_folder" ]]; then
-	if [[ -d "$destination_folder" ]]; then
-		if [[ -w "$destination_folder" ]]; then
-			if tar -czf "$destination_folder"/"$new_file".tar.gz "$source_folder"; then
-				:
-			else
-				rm "$destination_folder"/"$new_file".tar.gz
-				echo "Error in tar" >&2
-				exit 1
-			fi
-		else
-			echo "The directory is not writable" >&2
-			exit 1
-		fi
-	else
-		echo "The destination does not exist" >&2
-		exit 1
-	fi
-else
+if ! [[ -d "$source_folder" ]]; then	
 	echo "The source does not exist" >&2
+	exit 1
+fi
+if ! [[ -d "$destination_folder" ]]; then
+	echo "The destination does not exist" >&2
+	exit 1
+fi
+if ! [[ -w "$destination_folder" ]]; then	
+	echo "The directory is not writable" >&2
+	exit 1
+fi
+if tar -czf "$destination_folder"/"Unfinished_file_$today.tar.gz" "$source_folder"; then
+	mv "$destination_folder"/"Unfinished_file_$today.tar.gz" "$destination_folder"/"$new_file".tar.gz
+	echo "Backup made."
+else
+	rm "$destination_folder"/"$new_file".tar.gz
+	echo "Error in tar" >&2
 	exit 1
 fi
 
