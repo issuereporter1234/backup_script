@@ -25,6 +25,21 @@ clean_up(){
 }
 
 
+is_inside(){
+	local child parent
+	child=$(realpath -m "$1")
+	parent=$(realpath -m "$2")
+
+	[[ "$child" == "$parent" || "$child" == "$parent"/* ]]
+
+}
+
+if is_inside "$destination_folder" "$source_folder"; then
+	echo "The destination can't be inside a source"
+	exit 1
+fi
+
+
 trap clean_up SIGINT
 if ! [[ -d "$source_folder" ]]; then	
 	echo "The source does not exist" >&2
